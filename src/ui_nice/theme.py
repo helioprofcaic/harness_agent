@@ -12,10 +12,12 @@ class Theme:
                 'text': '#e2e8f0',
                 'accent': '#f97316',
                 'card': '#1a1d21',
-                'chat_user': '#14532d',
-                'chat_agent': '#1e293b',
+                'chat_user': '#14532d', # Fundo verde escuro
+                'chat_agent': '#1e293b', # Fundo azul acinzentado
                 'label_green': '#4ade80',
-                'dark_mode': True
+                'dark_mode': True,
+                'chat_user_text': '#f0fdf4', # Texto claro para fundo escuro
+                'chat_agent_text': '#e2e8f0' # Texto claro para fundo escuro
             },
             'github_dark': {
                 'name': 'GitHub Dark',
@@ -25,10 +27,12 @@ class Theme:
                 'text': '#c9d1d9',
                 'accent': '#1faee9',
                 'card': '#161b22',
-                'chat_user': '#05445e',
-                'chat_agent': '#21262d',
+                'chat_user': '#05445e', # Fundo azul escuro
+                'chat_agent': '#21262d', # Fundo cinza escuro
                 'label_green': '#7ee787',
-                'dark_mode': True
+                'dark_mode': True,
+                'chat_user_text': '#ffffff', # Texto branco
+                'chat_agent_text': '#c9d1d9' # Texto claro
             },
             'soft_light': {
                 'name': 'Soft Light',
@@ -38,21 +42,28 @@ class Theme:
                 'text': '#1c1e21',
                 'accent': '#ea580c',
                 'card': '#ffffff',
-                'chat_user': '#dcfce7',
-                'chat_agent': '#ffffff',
+                'chat_user': '#dcfce7', # Fundo verde claro
+                'chat_agent': '#ffffff', # Fundo branco
                 'label_green': '#166534',
-                'dark_mode': False
+                'dark_mode': False,
+                'chat_user_text': '#166534', # Texto verde escuro
+                'chat_agent_text': '#1c1e21' # Texto escuro
             }
         }
 
     def apply(self):
         active = self.themes[self.current_theme]
         ui.colors(primary=active['accent'])
+        
+        # Gerar o CSS completo para persistência
         css = self._generate_css(active)
         ui.add_head_html(f'<style id="theme-style">{css}</style>')
 
     def _generate_css(self, active):
-        sent_text = '#ffffff' if active['dark_mode'] else '#166534'
+        # Cor sent_text depende do modo e da cor de fundo da bolha
+        # Agora as cores de texto das bolhas são definidas no dicionário do tema
+        
+        # Cor específica para botões no modo Night
         btn_color = active['accent'] if self.current_theme == 'night_orange' else active['text']
 
         return f'''
@@ -96,30 +107,52 @@ class Theme:
             /* BOTÕES E ÍCONES */
             .q-btn {{ color: {btn_color} !important; }}
             .q-btn .q-icon {{ color: {btn_color} !important; }}
+            
+            /* Botões Primários (com fundo) */
             .q-btn.bg-primary {{ background-color: {active['accent']} !important; }}
             .q-btn.bg-primary .q-icon, .q-btn.bg-primary .q-btn__content {{ color: #ffffff !important; }}
             
             /* ELEMENTOS DO EXPLORER */
             .q-drawer .q-item__section--main {{ color: {active['text']} !important; }}
-            .q-drawer .q-icon {{ color: {active['accent']} !important; }}
+            .q-drawer .q-icon {{ color: {active['accent']} !important; }} /* Ícones de pasta/arquivos usam o accent */
+            .q-drawer .text-grey-5 {{ color: {active['text']} !important; opacity: 0.8; }}
             
             /* CHAT BUBBLES */
-            .q-message-text--sent {{ background-color: {active['chat_user']} !important; color: {sent_text} !important; }}
-            .q-message-text--received {{ background-color: {active['chat_agent']} !important; color: {active['text']} !important; border: 1px solid {active['border']}33; }}
+            .q-message-text {{ border-radius: 12px !important; }}
+            .q-message-text--sent {{ 
+                background-color: {active['chat_user']} !important; 
+                color: {active['chat_user_text']} !important; 
+            }}
+            .q-message-text--received {{ 
+                background-color: {active['chat_agent']} !important; 
+                color: {active['chat_agent_text']} !important;
+                border: 1px solid {active['border']}33;
+            }}
             
             /* INPUTS */
-            .q-field__label, .q-field__native, .q-field__input {{ color: {active['text']} !important; }}
+            .q-field__label, .q-field__native, .q-field__input, .q-placeholder {{
+                color: {active['text']} !important;
+            }}
+            .q-field--outlined .q-field__control:before {{
+                border-color: {active['border']}88 !important;
+            }}
+            .q-field--dark .q-field__control:before {{ border-color: {active['border']} !important; }}
         '''
 
     def set_theme(self, theme_key):
         if theme_key not in self.themes: return
         self.current_theme = theme_key
         active = self.themes[theme_key]
+        
+        # Atualiza as cores primárias do NiceGUI
         ui.colors(primary=active['accent'])
+        
+        # Regenera o CSS e injeta via JS
         css = self._generate_css(active).replace('\n', ' ')
         ui.run_javascript(f'''
             const style = document.getElementById("theme-style");
             style.innerHTML = `{css}`;
+
             if ({str(active['dark_mode']).lower()}) {{
                 document.body.classList.add('body--dark');
             }} else {{

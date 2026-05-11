@@ -2,11 +2,12 @@ import os
 import platform
 import asyncio
 from nicegui import ui
+from src.skills.workspace_manager import _load_workspace_path # Importa a função de carga do workspace
 
 class FileExplorer:
     def __init__(self, app_instance):
         self.app = app_instance
-        self.current_path = os.getcwd()
+        self.current_path = os.getcwd() # Começa no diretório atual do Python
         self.container = None
 
     def get_file_icon(self, filename):
@@ -22,6 +23,7 @@ class FileExplorer:
         if ext in ['.png', '.jpg', '.jpeg', '.gif', '.svg']: return 'image', '#c084fc'
         if ext in ['.mp3', '.wav', '.ogg']: return 'audio_file', '#93c5fd'
         if ext in ['.mp4', '.mkv', '.avi', '.webm']: return 'movie', '#f87171'
+        if ext == '.pdf': return 'picture_as_pdf', '#ef4444' # Ícone para PDF
         return 'insert_drive_file', '#6b7280'
 
     def build(self, container):
@@ -38,6 +40,11 @@ class FileExplorer:
                     with ui.button(icon='folder', color='primary').props('flat dense'):
                         with ui.menu().props('dark'):
                             ui.menu_item('🏠 Home', on_click=lambda: self.change_dir(os.path.expanduser('~')))
+                            # Adiciona atalho para o Workspace configurado
+                            workspace_path = _load_workspace_path()
+                            if workspace_path and os.path.exists(workspace_path):
+                                ui.menu_item(f'🗂️ Workspace: {os.path.basename(workspace_path)}', on_click=lambda: self.change_dir(workspace_path))
+                            
                             if platform.system() == "Windows":
                                 import string
                                 for d in [f"{d}:\\" for d in string.ascii_uppercase if os.path.exists(f"{d}:\\")]:
@@ -45,6 +52,9 @@ class FileExplorer:
                     
                     path_input = ui.input(value=self.current_path).classes('flex-grow text-[11px] font-mono mx-1').props('dark dense borderless')
                     path_input.on('keydown.enter.prevent', lambda: self.change_dir(path_input.value))
+
+                # Botão para definir o diretório atual como Workspace
+                ui.button('Definir como Workspace', icon='work', on_click=self.set_current_as_workspace).props('flat dense align=left color=orange-6').classes('w-full text-xs capitalize mb-1')
 
                 # Listagem
                 items = os.listdir(self.current_path)
@@ -88,3 +98,18 @@ class FileExplorer:
             self.refresh()
         else:
             ui.notify('Caminho inválido', type='negative')
+
+    async def set_current_as_workspace(self):
+        """Define o diretório atual do explorer como o workspace do agente."""
+        task = f"workspace_definir_diretorio(caminho='{self.current_path}')"
+        ui.notify(f"Definindo workspace para: {self.current_path}", type="info")
+        
+        # Executa a ferramenta do agente
+        loop = asyncio.get_event_loop()
+        result = await loop.run_in_executor(None, lambda: self.app.agent.process_task(task))
+        
+        # Atualiza o contexto do agente e a UI
+        self.app.agent.workspace_path = self.current_path # Atualiza o atributo do agente
+        self.app.agent.set_persona(self.app.agent.current_system_prompt) # Recarrega o prompt com o novo workspace
+        self.refresh() # Atualiza o explorer para mostrar o atalho do workspace
+        ui.notify(f"Workspace atualizado: {self.current_path}", type="positive")

@@ -63,14 +63,15 @@ class NiceGuiApp:
         self.player = MediaPlayer(self)
         
         self.llm_model_name = llm_model_name
-        self.avatar_style_user = 'avataaars'
-        self.avatar_style_agent = 'bottts-neutral'
-        self.avatar_style_system = 'identicon'
+        # Novos estilos padrão mais modernos
+        self.avatar_style_user = 'personas'
+        self.avatar_style_agent = 'pixel-art'
+        self.avatar_style_system = 'icons'
         
         self.personas = {
             "Agente Dev": "Você é um Agente de Programação autônomo e direto.",
             "Professor": "Você é um assistente acadêmico para geração de conteúdo de aulas.",
-            "Tutor Inglês": "You are a friendly and strict English tutor."
+            "Tutor Inglês": "You é um tutor de inglês amigável e rigoroso."
         }
         
         # Dados da Escola
@@ -99,7 +100,6 @@ class NiceGuiApp:
     def view_file(self, path):
         ext = os.path.splitext(path)[1].lower()
         if ext in {'.mp3', '.wav', '.ogg'}:
-            # CORREÇÃO: Chama play_specific no lugar de add_to_playlist
             self.player.play_specific(path)
         else:
             self.selected_file_path = os.path.abspath(path)
@@ -117,7 +117,11 @@ class NiceGuiApp:
         ui.notify(f"Perfil: {e.value}", type="positive")
 
     def open_config_dialog(self):
-        styles = ['avataaars', 'bottts', 'bottts-neutral', 'notionists', 'adventurer', 'thumbs', 'lorelei', 'identicon', 'fun-emoji']
+        # Lista de estilos de avatar mais modernos e variados
+        styles = [
+            'personas', 'pixel-art', 'icons', 'initials', 'bottts', 
+            'avataaars', 'identicon', 'gridy', 'micah'
+        ]
         with ui.dialog() as dialog, ui.card().classes('w-96 text-white border'):
             ui.label('Configurações de Avatares').classes('text-lg font-bold mb-4')
             ui.select(styles, value=self.avatar_style_user, label='Usuário', on_change=lambda e: setattr(self, 'avatar_style_user', e.value)).props('dark outlined dense').classes('w-full mb-2')
@@ -160,6 +164,13 @@ class NiceGuiApp:
         if result and not str(result).startswith("ERRO"):
             self.msg_input.value = (self.msg_input.value or "") + " " + result
             ui.notify("Voz capturada!", type="positive")
+
+    def cancel_agent(self):
+        """Solicita a interrupção da tarefa atual do agente."""
+        self.agent.cancel_requested = True
+        ui.notify("Interrupção solicitada. O agente irá parar na próxima oportunidade.", type="warning", position="top")
+        self.btn_send.classes(remove='hidden')
+        self.btn_stop.classes(add='hidden')
 
     def build_ui(self):
         ui.add_head_html('<script>document.documentElement.lang = "pt-BR";</script>')
@@ -217,7 +228,11 @@ class NiceGuiApp:
             self.msg_input = ui.textarea(placeholder='Mensagem...').classes('flex-grow px-2').props('borderless auto-grow dense')
             self.msg_input.on('keydown.enter.prevent', self.send_message)
             ui.button(icon='mic', on_click=self.start_mic).classes('rounded-full w-8 h-8').props('flat color=white')
+            
+            # Botão de Enviar
             self.btn_send = ui.button(icon='send', on_click=self.send_message).classes('rounded-full bg-primary w-8 h-8').props('flat color=white')
+            # Botão de Stop (inicialmente oculto)
+            self.btn_stop = ui.button(icon='stop', on_click=self.cancel_agent).classes('rounded-full bg-red-600 w-8 h-8 hidden').props('flat color=white')
 
     def setup_view_ui(self):
         container = ui.column().classes('w-full h-full bg-[#161b22] p-4 border rounded-lg overflow-hidden')
@@ -228,19 +243,32 @@ class NiceGuiApp:
         if not text: return
         self.msg_input.value = ''
         self.add_message('Você', text)
-        spinner = self.add_message('Sistema', '...', is_spinner=True)
-        await asyncio.get_event_loop().run_in_executor(None, lambda: self.agent.process_task(text))
-        spinner.delete()
-        self.redraw_memory()
+        spinner = self.add_message('Sistema', 'Agente raciocinando...', is_spinner=True) # Mensagem de raciocínio
+        
+        # Esconde o botão de enviar e mostra o de stop
+        self.btn_send.classes(add='hidden')
+        self.btn_stop.classes(remove='hidden')
+
+        try:
+            await asyncio.get_event_loop().run_in_executor(None, lambda: self.agent.process_task(text))
+        finally:
+            # Garante que os botões voltem ao normal, mesmo se houver erro
+            spinner.delete()
+            self.btn_send.classes(remove='hidden')
+            self.btn_stop.classes(add='hidden')
+            self.redraw_memory()
 
     def add_message(self, name, text, is_spinner=False):
         with self.messages_container:
             sent = (name == 'Você')
-            avatar = f'https://api.dicebear.com/7.x/identicon/svg?seed={name}'
-            msg = ui.chat_message(sent=sent, avatar=avatar).props(f'dark bg-color={"primary" if sent else "grey-9"}')
+            style = self.avatar_style_user if sent else (self.avatar_style_agent if name == 'Agente' else self.avatar_style_system)
+            avatar = f'https://api.dicebear.com/7.x/{style}/svg?seed={name}'
+            msg = ui.chat_message(sent=sent, avatar=avatar) 
             with msg:
                 ui.markdown(text).classes('text-sm')
-                if is_spinner: ui.spinner('dots', size='sm', color='white')
+                # Cor do spinner ajustada para a cor do texto do tema atual
+                spinner_color = self.theme.themes[self.theme.current_theme]['text']
+                if is_spinner: ui.spinner('dots', size='sm', color=spinner_color)
             self.chat_area.scroll_to(percent=1)
             return msg
 

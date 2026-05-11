@@ -6,6 +6,8 @@ from src.skills.cmd_runner import definir_ferramentas_cmd, executar_cmd
 from src.skills.script_executor import definir_ferramentas_scripts, executar_scripts
 from src.skills.professor_manager import definir_ferramentas_professor, executar_professor
 from src.skills.path_manager import definir_ferramentas_path, executar_path
+from src.skills.session_log_manager import definir_ferramentas_session_logs, executar_session_log
+from src.skills.workspace_manager import definir_ferramentas_workspace, executar_workspace, _load_workspace_path # Importar nova skill e função de carga
 from src.core.session import SessionManager
 
 # Semiagentes MCP
@@ -23,22 +25,30 @@ class Agent:
         self.origin_path = os.getcwd()
         self.scripts_cache = self._refresh_scripts_cache()
         
+        # Carrega o workspace configurado (se houver)
+        self.workspace_path = _load_workspace_path() or self.origin_path
+        os.chdir(self.workspace_path) # Define o diretório de trabalho inicial
+        
         # Instanciação dos Especialistas MCP
         self.offline_expert = OfflineExpert(self.origin_path)
         self.research_expert = ResearchExpert()
-        self.tester_expert = TesterExpert(os.getcwd())
+        self.tester_expert = TesterExpert(self.workspace_path) # Tester Expert opera no workspace
         self.gemini_balancer = GeminiBalancer()
-        # TTS Expert salva na pasta de áudios da origem para o player encontrar
         self.tts_expert = TTSExpert(os.path.join(self.origin_path, "scripts", "downloads"))
         
         self.current_system_prompt = (
             "Você é o Orquestrador Harness AI. Gerencie tarefas delegando-as para especialistas.\n"
+            "ORIENTAÇÃO ESPACIAL:\n"
+            "1. Use 'path_mapear_ambiente' para se orientar sobre o Harness Core e o Workspace atual.\n"
+            "2. Para mudar o diretório de trabalho, use 'workspace_definir_diretorio'.\n"
+            "3. Para listar o conteúdo do workspace, use 'workspace_listar_conteudo'.\n"
             "DELEGAÇÃO:\n"
             "- Scripts locais: 'executar_script_habilidade'.\n"
             "- Pesquisa: 'mcp_buscar_referencias'.\n"
             "- Testes: 'mcp_executar_teste'.\n"
             "- Multimodal: 'mcp_gemini_balancear'.\n"
-            "- Texto para Fala: 'mcp_gerar_audio_mp3' (converte texto em MP3)."
+            "- Texto para Fala: 'mcp_gerar_audio_mp3'.\n"
+            "- Memória de Longo Prazo: 'session_consultar_log'."
         )
         self.set_persona(self.current_system_prompt)
 
@@ -53,7 +63,15 @@ class Agent:
         return cache
 
     def _load_dynamic_context(self):
-        return f"\n[MAPA ATUAL]:\n- HARNESS CORE: {self.origin_path}\n- WORKSPACE: {os.getcwd()}\n"
+        context = f"\n[MAPA ATUAL]:\n- HARNESS CORE: {self.origin_path}\n- WORKSPACE ATUAL: {self.workspace_path}\n"
+        
+        log_dir = os.path.join(self.origin_path, "Tasks", "logs")
+        if os.path.exists(log_dir):
+            log_files = [f for f in os.listdir(log_dir) if f.startswith("session_") and f.endswith(".txt")]
+            if log_files:
+                context += f"- LOGS DE SESSÃO DISPONÍVEIS (Tasks/logs/): {', '.join(log_files)}\n"
+        
+        return context
 
     def set_persona(self, system_prompt: str):
         self.current_system_prompt = system_prompt + self._load_dynamic_context()
@@ -64,17 +82,32 @@ class Agent:
         self.memory = [{"role": "system", "content": self.current_system_prompt}]
 
     def _execute_tool(self, name: str, args: dict) -> str:
-        if name in ["ler_arquivo", "listar_diretorio", "escrever_arquivo"]: return executar_filesystem(name, args)
+        # Ferramentas de Sistema de Arquivos (operam no workspace atual)
+        if name in ["ler_arquivo", "listar_diretorio", "escrever_arquivo"]:
+            # Ajusta o caminho para ser relativo ao workspace
+            if "caminho" in args:
+                args["caminho"] = os.path.join(self.workspace_path, args["caminho"])
+            return executar_filesystem(name, args)
+        
         if name in ["executar_comando"]: return executar_cmd(name, args)
         if name in ["listar_scripts", "executar_script_habilidade"]: return executar_scripts(name, args, self.origin_path)
         if name.startswith("professor_"): return executar_professor(name, args)
         if name.startswith("path_"): return executar_path(name, args, self.origin_path)
+        if name.startswith("session_"): return executar_session_log(name, args)
+        if name.startswith("workspace_"): 
+            res = executar_workspace(name, args)
+            # Se o workspace for alterado, atualiza o agente e o diretório de trabalho
+            if name == "workspace_definir_diretorio" and "Sucesso" in res:
+                new_path = args["caminho"]
+                self.workspace_path = os.path.abspath(new_path)
+                os.chdir(self.workspace_path)
+                self.set_persona(self.current_system_prompt) # Recarrega o prompt com o novo workspace
+            return res
         
         # Rotas MCP
         if name == "mcp_buscar_referencias": return json.dumps(self.research_expert.find_references(args.get("tema", "")), indent=2, ensure_ascii=False)
         if name == "mcp_executar_teste": return self.tester_expert.run_test(args.get("comando", ""))
         if name == "mcp_gemini_balancear": return self.gemini_balancer.process_multimodal(args.get("prompt", ""), args.get("tipo", "text"))
-        
         if name == "mcp_gerar_audio_mp3":
             res = self.tts_expert.generate_audio(args.get("texto", ""), args.get("nome_arquivo", ""), args.get("idioma", "pt-br"))
             return json.dumps(res, indent=2, ensure_ascii=False)
@@ -86,7 +119,15 @@ class Agent:
         if not self.memory or self.memory[-1].get("content") != task_description:
             self.memory.append({"role": "user", "content": task_description})
         
-        current_tools = definir_ferramentas_filesystem() + definir_ferramentas_scripts() + definir_ferramentas_professor() + definir_ferramentas_path()
+        current_tools = (
+            definir_ferramentas_filesystem() + 
+            definir_ferramentas_scripts() + 
+            definir_ferramentas_professor() +
+            definir_ferramentas_path() +
+            definir_ferramentas_session_logs() +
+            definir_ferramentas_workspace() # Adiciona a nova skill
+        )
+        # Add MCP Tools (Manualmente por enquanto)
         current_tools.extend([
             {"type": "function", "function": {"name": "mcp_buscar_referencias", "parameters": {"type": "object", "properties": {"tema": {"type": "string"}}}}},
             {"type": "function", "function": {"name": "mcp_executar_teste", "parameters": {"type": "object", "properties": {"comando": {"type": "string"}}}}},
