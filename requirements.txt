@@ -1,0 +1,12 @@
+nicegui>=1.4.0
+fastapi
+uvicorn
+python-multipart
+requests
+httpx
+openai
+jinja2
+python-dotenv
+aiofiles
+psutil
+gTTS

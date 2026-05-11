@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs
+.idea/
+.vscode/
+.claude
+*.swp
+*.swo
+.env
+
+# Project Specific - Data and Logs
+Tasks/
+chats/
+prompts_chat/mic_debug.txt
+tests_output.txt
+certs/
+
+# Avoid uploading local models or large datasets if any
+models/
+data/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# NiceGUI / Starlette cache
+.nicegui/

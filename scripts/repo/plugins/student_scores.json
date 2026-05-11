@@ -1,0 +1,36 @@
+{
+    "students_data": {
+        "70682982695": {
+            "name": "GILVAN ANTONIO RIBEIRO DE MACEDO FILHO",
+            "overall_score": 0,
+            "overall_grade": null,
+            "daily_qualitative_points": []
+        },
+        "61827238011": {
+            "name": "KARLISON EMANUEL DA HORA TORRES",
+            "overall_score": 2.41,
+            "overall_grade": null,
+            "daily_qualitative_points": []
+        },
+        "67127380104": {
+            "name": "MATHEUS SOUSA COSTA",
+            "overall_score": 2.47,
+            "overall_grade": null,
+            "daily_qualitative_points": []
+        },
+        "67154501588": {
+            "name": "MARIA CLARA OLIVEIRA BRANDAO",
+            "overall_score": 0,
+            "overall_grade": null,
+            "subjects": {},
+            "daily_qualitative_points": []
+        },
+        "73066476561": {
+            "name": "MARIA VITÓRIA DOS REIS SOUSA",
+            "overall_score": 1.16,
+            "overall_grade": null,
+            "subjects": {},
+            "daily_qualitative_points": []
+        }
+    }
+}

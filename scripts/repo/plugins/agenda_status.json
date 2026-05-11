@@ -1,0 +1,47 @@
+{
+    "aulas": {
+        "2ª SÉRIE - Turma I-A (Técnico DS)_2026-05-05_07:10": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-B (Técnico DS)_2026-05-05_10:30": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-B (Técnico DS)_2026-05-06_14:50": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-B (Técnico DS)_2026-05-06_15:50": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-A (Técnico DS)_2026-05-06_07:10": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-A (Técnico DS)_2026-05-06_08:10": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-A (Técnico DS)_2026-05-06_12:30": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-A (Técnico DS)_2026-05-08_07:10": {
+            "status": "Concluída",
+            "nota": ""
+        },
+        "2ª SÉRIE - Turma I-B (Técnico DS)_2026-05-08_08:10": {
+            "status": "Pendente",
+            "nota": "4 alunos presentes, o restante fazer atividade aula 9"
+        }
+    },
+    "kanban": {
+        "Pendente": [
+            "Teste atividade"
+        ],
+        "Em Andamento": [],
+        "Finalizado": []
+    }
+}
