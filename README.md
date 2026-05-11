@@ -1,10 +1,10 @@
 # ✨ Harness AI (v2.0)
 
-[![CI Harness AI](https://github.com/seu-usuario/harness-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/seu-usuario/harness-ai/actions/workflows/ci.yml)
+[![CI Harness AI](https://github.com/helioprofcaic/harness_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/helioprofcaic/harness_agent/actions/workflows/ci.yml)
 
 Harness AI é um Agente de Programação Autônomo e Assistente Acadêmico construído com **Python** e **NiceGUI**. Ele combina a potência de LLMs com uma interface de IDE moderna, permitindo automação de código, gestão de arquivos e geração de conteúdo pedagógico.
 
-![Banner](docs/screenshots/dashboard_night.png)
+![Banner](docs/screenshots/harness.png)
 
 ## 🚀 Funcionalidades
 
@@ -27,7 +27,7 @@ Harness AI é um Agente de Programação Autônomo e Assistente Acadêmico const
 
 1. Clone o repositório:
    ```bash
-   git clone https://github.com/seu-usuario/harness-ai.git
+   git clone https://github.com/helioprofcaic/harness_agent.git
    cd harness-ai
    ```
 
