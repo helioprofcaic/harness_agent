@@ -1,41 +1,27 @@
-# Novos Recursos e Habilidades do Harness Agent
+# ✨ Harness AI: Recursos Disponíveis
 
-Esta documentação detalha as transformações realizadas na interface e as capacidades de automação do agente.
+## 🏫 Módulo Acadêmico (Professor)
+- **Geração de Aulas**: Criação de Markdown estruturado com separação automática de Quiz.
+- **Integração SysAva**: Consulta de grade horária, frequência e agenda via JSON.
+- **Contexto Dinâmico**: Fixação de turma/disciplina para respostas personalizadas.
 
-## Interface Gráfica (UX/UI) - Vscode Style
+## 💻 Módulo de Engenharia (Dev)
+- **Explorer Context**: Possibilidade de injetar arquivos selecionados diretamente no prompt.
+- **Kernel I/O**: Abstração de leitura/escrita com proteção contra Unicode e erros de disco.
+- **Terminal Host**: Execução de comandos CMD/PowerShell com captura de saída.
 
-- **Layout de 3 Colunas**:
-  - **Explorer**: Navegador de arquivos à esquerda (retrátil).
-  - **Viewer**: Centralizador de visualização de arquivos aberto (retrátil).
-  - **Chat**: Área de interação com o agente à direita.
+## 🧠 Inteligência e Memória
+- **Níveis de Resposta**: Lógica interna para decidir entre resposta direta ou uso de ferramentas.
+- **System Ledger**: Relatório consolidado de estado (Hardware + FS) enviado em cada prompt para consciência situacional.
+- **Session Management**: Persistência de conversas em arquivos JSON únicos.
+- **Token Trimming**: Gerenciamento automático de contexto para evitar estouro de memória no LM Studio.
+- **Persona-Based Skills**: Isolamento de ferramentas por perfil de usuário (Dev vs Professor).
 
-- **Sistema de Temas Centralizado (`src/ui/theme.py`)**:
-  - Todas as cores, fontes e estilos são gerenciados em um único arquivo, semelhante ao CSS.
-  - Interface padronizada com a estética **VS Code Dark**.
+## 🎨 UI/UX (NiceGUI)
+- **Multi-Tema**: Suporte a Night Orange, GitHub Dark e Soft Light.
+- **MediaPlayer**: Reprodução de áudio/vídeo integrada ao Explorer.
+- **Remote Access**: Geração de QR Code para acesso via IP local.
+- **Native Desktop Mode**: Execução via Edge WebView2 para menor consumo de RAM e interface limpa.
 
-- **Realce de Sintaxe (Syntax Highlighting)**:
-  - O visualizador central agora possui realce colorido dinâmico via `Pygments`.
-  - Suporta `.py`, `.js`, `.c`, `.java`, `.md`, e dezenas de outras linguagens.
-
-- **Ações Rápidas & Gestão de Arquivos**:
-  - **Menu de Contexto (Botão Direito)**: Clique com o botão direito em qualquer arquivo no Explorer para **Abrir**, **Excluir**, **Renomear** ou **Mover para Tasks**.
-  - **Botão de Cópia (📋)**: Presente em todas as mensagens do chat.
-  - **Toggle de Painéis**: Botões no cabeçalho (Pasta e Arquivo) para esconder/mostrar colunas.
-
-- **Chat Multilinhas e Atalhos**:
-  - Entrada de texto com `Ctrl+Enter`.
-  - Feedback visual neon para ferramentas (🛠️) e sucesso (✅).
-
-## Habilidades do Agente (Skills)
-
-O agente possui autonomia total no sistema de arquivos e agora conta com **Habilidades Dinâmicas**:
-
-- **Execução de Scripts (`scripts/`)**: O agente pode listar e executar scripts personalizados localizados na pasta `scripts/`. Isso permite adicionar novas capacidades ao agente sem alterar o código principal.
-- **Pasta de Tarefas (`Tasks/`)**: O agente prioriza a pasta `Tasks/` para salvar arquivos temporários, testes e resultados, mantendo a organização do projeto.
-- **Gestão de Arquivos**: `ler_arquivo`, `listar_diretorio`, `escrever_arquivo`, `remover_arquivo`.
-- **Terminal**: `executar_comando` para rodar comandos no CMD ou Powershell.
-
-## Idioma e Estabilidade
-
-- O agente foi treinado (via system prompt) para responder sempre em **Português Brasileiro**.
-- A serialização de dados agora é 100% blindada contra erros de JSON, mesmo com chamadas de ferramentas complexas.
+---
+*Harness AI - Sistema Operacional de Automação*

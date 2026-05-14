@@ -169,18 +169,36 @@ def executar_professor(nome, args):
         elif nome == "professor_salvar_plano_aula":
             aula, quiz = professor_helper.separar_aula_e_quiz(args['conteudo'])
             
-            tasks_dir = os.path.join(os.getcwd(), "Tasks", "Aulas")
-            os.makedirs(tasks_dir, exist_ok=True)
-            
-            base_name = args['titulo'].replace(" ", "_").lower()
-            path_aula = os.path.join(tasks_dir, f"{base_name}.md")
+            # Tenta obter o contexto da aula para salvar no caminho estruturado
+            context_path = os.path.join(os.getcwd(), "Tasks", "current_lesson_context.json")
+            path_aula = None
+
+            if os.path.exists(context_path):
+                with open(context_path, 'r', encoding='utf-8') as f:
+                    lesson_context = json.load(f)
+                    turma = lesson_context.get("turma")
+                    disciplina = lesson_context.get("disciplina")
+                    semana = lesson_context.get("semana")
+
+                    if turma and disciplina and semana is not None:
+                        data_dir = os.path.join(os.getcwd(), "data") # Assumindo 'data' na raiz do projeto
+                        lesson_dir = os.path.join(data_dir, "Turmas", turma, disciplina, f"S{semana:02d}")
+                        os.makedirs(lesson_dir, exist_ok=True)
+                        base_name = args['titulo'].replace(" ", "_").lower()
+                        path_aula = os.path.join(lesson_dir, f"{base_name}.md")
+
+            if not path_aula: # Fallback se o contexto não estiver completo ou não existir
+                tasks_dir = os.path.join(os.getcwd(), "Tasks", "Aulas")
+                os.makedirs(tasks_dir, exist_ok=True)
+                base_name = args['titulo'].replace(" ", "_").lower()
+                path_aula = os.path.join(tasks_dir, f"{base_name}.md")
+
             with open(path_aula, 'w', encoding='utf-8') as f:
                 f.write(aula)
             
             feedback = f"Sucesso: Aula salva em {path_aula}."
             if quiz: feedback += f" Nota: O quiz foi detectado e separado internamente."
             return feedback
-
         elif nome == "professor_carregar_configuracao_escola":
             # Localiza a base de conhecimento para obter o caminho raiz do SysAva
             kb_path = os.path.join(os.getcwd(), "Tasks", "knowledge_base.json")

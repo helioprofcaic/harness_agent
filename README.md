@@ -9,8 +9,9 @@ Harness AI é um Agente de Programação Autônomo e Assistente Acadêmico const
 ## 🚀 Funcionalidades
 
 - **🧠 Agente Autônomo**: Capaz de ler, editar e criar arquivos, além de executar comandos no terminal.
-- **🎨 Interface Moderna**: UI construída em NiceGUI com temas customizáveis (Night Orange, GitHub Dark, Soft Light).
-- **📂 Explorer Inteligente**: Navegação de arquivos com seleção de contexto múltiplo para alimentar o agente.
+- **🖥️ Modo Desktop Nativo**: Interface limpa e leve rodando via motor WebView2, otimizando o uso de memória.
+- **🎨 UI Customizável**: Temas modernos (Night Orange, GitHub Dark) com suporte a layouts Flexbox e Tabs.
+- **� Explorer Inteligente**: Navegação de arquivos com seleção de contexto múltiplo para alimentar o agente.
 - **🎵 Work Mode**: Mini player integrado na sidebar com playlist automática e modo aleatório (Shuffle).
 - **📱 Responsividade**: Layout alternável entre Abas e Flexbox (IDE Style), otimizado para Desktop e Mobile.
 - **🎙️ Comandos de Voz**: Integração nativa com reconhecimento de fala para interações rápidas.
@@ -21,7 +22,7 @@ Harness AI é um Agente de Programação Autônomo e Assistente Acadêmico const
 - **Linguagem**: Python 3.10+
 - **Interface**: NiceGUI (FastAPI + Vue + Quasar)
 - **Agente**: Engine autônoma com suporte a Function Calling e Arquitetura MCP.
-- **Segurança**: Middleware de permissões e suporte a HTTPS/SSL.
+- **Kernel**: Sistema centralizado de System Calls e gestão de I/O.
 
 ## 📦 Instalação
 

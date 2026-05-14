@@ -11,7 +11,9 @@ src/mcp/
 ├── research_expert.py   # Especialista em curadoria, bibliografia e vídeos
 ├── tester_expert.py     # Especialista em testes de software (Unit, UI, RPA)
 ├── gemini_balancer.py   # Especialista em tarefas multimodais e tokens longos
-└── tts_expert.py        # Especialista em Texto para Fala (Geração de áudio MP3)
+├── tts_expert.py        # Especialista em Texto para Fala (Geração de áudio MP3)
+├── web_expert.py        # Especialista em navegação e coleta de dados (Playwright)
+└── portal_automation.py # Script autônomo para automação de login e portais
 ```
 
 ## Semiagentes e suas Especialidades

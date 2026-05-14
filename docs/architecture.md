@@ -7,6 +7,7 @@ O Harness AI é estruturado como um **Orquestrador de Agentes Inteligentes** que
 ### 1. Núcleo (Core)
 O cérebro do sistema, localizado em `src/core/agent.py`.
 - **Orquestrador**: Gerencia a memória de curto prazo, o contexto dinâmico e a delegação de tarefas.
+- **Gerenciamento de Contexto (Token-Aware)**: Utiliza `tiktoken` para monitorar o uso de tokens no histórico de conversas. Mensagens antigas e saídas de ferramentas longas são automaticamente resumidas ou removidas para evitar estouros de limite de tokens do LLM, mantendo o foco na conversa atual.
 - **Consciência Espacial**: Utiliza o `Path Manager` para distinguir entre o diretório raiz do sistema (**Harness Core**) e o diretório de trabalho do usuário (**Workspace**). O Agente sempre opera dentro do **Workspace** configurado, garantindo foco e segurança.
 
 ### 2. Interface (UI Nice)

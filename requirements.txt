@@ -10,3 +10,7 @@ python-dotenv
 aiofiles
 psutil
 gTTS
+tiktoken
+pywebview
+playwright
+beautifulsoup4

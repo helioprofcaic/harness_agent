@@ -77,10 +77,14 @@ def definir_ferramentas_filesystem():
         }
     ]
 
-def executar_filesystem(nome: str, args: dict) -> str:
+def executar_filesystem(nome: str, args: dict, base_path: str = None) -> str:
     try:
+        caminho_bruto = args.get("caminho", "")
+        caminho = caminho_bruto
+        if base_path and not os.path.isabs(caminho):
+            caminho = os.path.join(base_path, caminho)
+
         if nome == "ler_arquivo":
-            caminho = args["caminho"]
             if not os.path.isfile(caminho):
                 return f"Erro: Arquivo não encontrado em {caminho}"
             try:
@@ -90,30 +94,28 @@ def executar_filesystem(nome: str, args: dict) -> str:
                 return f"Erro: O arquivo em '{caminho}' parece ser binário e não pode ser lido como texto. Se for mídia, use 'reproduzir_midia'."
                 
         elif nome == "listar_diretorio":
-            caminho = args.get("caminho", "./")
             if not os.path.isdir(caminho):
                 return f"Erro: Diretório não encontrado em {caminho}"
             itens = os.listdir(caminho)
             return "Conteúdo:\n" + "\n".join(itens) if itens else "O diretório está vazio."
 
         elif nome == "escrever_arquivo":
-            caminho = args["caminho"]
             conteudo = args["conteudo"]
             # Garante que as pastas pai existam
-            os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
+            diretorio_pai = os.path.dirname(os.path.abspath(caminho))
+            if diretorio_pai:
+                os.makedirs(diretorio_pai, exist_ok=True)
             with open(caminho, 'w', encoding='utf-8') as f:
                 f.write(conteudo)
             return f"Sucesso: Arquivo criado/atualizado em {caminho} com {len(conteudo)} caracteres."
 
         elif nome == "remover_arquivo":
-            caminho = args["caminho"]
             if not os.path.exists(caminho):
                 return f"Erro: Arquivo não existe em {caminho}"
             os.remove(caminho)
             return f"Sucesso: Arquivo removido em {caminho}"
 
         elif nome == "reproduzir_midia":
-            caminho = args["caminho"]
             if not os.path.isfile(caminho):
                 return f"Erro: Arquivo não encontrado em {caminho}"
             

@@ -1,167 +1,135 @@
-import json
 import os
+import json
 from src.llm.client import LlmClient
-from src.skills.file_manager import definir_ferramentas_filesystem, executar_filesystem
-from src.skills.cmd_runner import definir_ferramentas_cmd, executar_cmd
-from src.skills.script_executor import definir_ferramentas_scripts, executar_scripts
-from src.skills.professor_manager import definir_ferramentas_professor, executar_professor
-from src.skills.path_manager import definir_ferramentas_path, executar_path
-from src.skills.session_log_manager import definir_ferramentas_session_logs, executar_session_log
-from src.skills.workspace_manager import definir_ferramentas_workspace, executar_workspace, _load_workspace_path # Importar nova skill e função de carga
-from src.core.session import SessionManager
-
-# Semiagentes MCP
-from src.mcp.offline_expert import OfflineExpert
-from src.mcp.research_expert import ResearchExpert
-from src.mcp.tester_expert import TesterExpert
-from src.mcp.gemini_balancer import GeminiBalancer
-from src.mcp.tts_expert import TTSExpert
+from src.core.kernel import Kernel
 
 class Agent:
     def __init__(self):
-        self.llm = LlmClient()
-        self.session = SessionManager()
+        self.kernel = Kernel()
+        self.llm_client = LlmClient()
+        self.memory = []
         self.cancel_requested = False
-        self.origin_path = os.getcwd()
-        self.scripts_cache = self._refresh_scripts_cache()
-        
-        # Carrega o workspace configurado (se houver)
-        self.workspace_path = _load_workspace_path() or self.origin_path
-        os.chdir(self.workspace_path) # Define o diretório de trabalho inicial
-        
-        # Instanciação dos Especialistas MCP
-        self.offline_expert = OfflineExpert(self.origin_path)
-        self.research_expert = ResearchExpert()
-        self.tester_expert = TesterExpert(self.workspace_path) # Tester Expert opera no workspace
-        self.gemini_balancer = GeminiBalancer()
-        self.tts_expert = TTSExpert(os.path.join(self.origin_path, "scripts", "downloads"))
-        
-        self.current_system_prompt = (
-            "Você é o Orquestrador Harness AI. Gerencie tarefas delegando-as para especialistas.\n"
-            "ORIENTAÇÃO ESPACIAL:\n"
-            "1. Use 'path_mapear_ambiente' para se orientar sobre o Harness Core e o Workspace atual.\n"
-            "2. Para mudar o diretório de trabalho, use 'workspace_definir_diretorio'.\n"
-            "3. Para listar o conteúdo do workspace, use 'workspace_listar_conteudo'.\n"
-            "DELEGAÇÃO:\n"
-            "- Scripts locais: 'executar_script_habilidade'.\n"
-            "- Pesquisa: 'mcp_buscar_referencias'.\n"
-            "- Testes: 'mcp_executar_teste'.\n"
-            "- Multimodal: 'mcp_gemini_balancear'.\n"
-            "- Texto para Fala: 'mcp_gerar_audio_mp3'.\n"
-            "- Memória de Longo Prazo: 'session_consultar_log'."
+        self.persona_name = "Agente Dev"
+        self.persona_description = ""
+
+        self.update_system_prompt()
+
+    @property
+    def current_system_prompt(self):
+        """Retorna o nome da persona atual para compatibilidade com chamadas do Explorer."""
+        return self.persona_name
+
+    def _build_system_prompt(self):
+        base_instructions = (
+            f"Você é o {self.persona_name} do ecossistema Harness AI. Sua principal função é auxiliar o usuário de forma eficiente e concisa.\n"
+            "NÍVEIS DE RESPOSTA:\n"
+            "1. Se for uma saudação ou pergunta simples, responda diretamente.\n"
+            "2. Se for uma dúvida sobre o chat, use sua memória interna.\n"
+            "3. Use ferramentas APENAS se precisar interagir com arquivos ou recursos do sistema vinculados à sua função.\n"
+            "\nDiretrizes:\n"
+            "- CONSCIÊNCIA SITUACIONAL: Você recebe um 'KERNEL SYSTEM LEDGER' no início de cada mensagem. Use esses dados para saber onde está e o que existe no workspace sem precisar listar diretórios desnecessariamente.\n"
+            "- Responda sempre em Português Brasileiro.\n"
+            "- Mantenha a organização: tarefas e logs vão para a pasta 'Tasks/'.\n"
         )
-        self.set_persona(self.current_system_prompt)
-
-    def _refresh_scripts_cache(self):
-        scripts_dir = os.path.join(self.origin_path, "scripts")
-        cache = []
-        if os.path.exists(scripts_dir):
-            for root, _, files in os.walk(scripts_dir):
-                for file in files:
-                    if file.endswith(('.py', '.bat')):
-                        cache.append(os.path.relpath(os.path.join(root, file), scripts_dir))
-        return cache
-
-    def _load_dynamic_context(self):
-        context = f"\n[MAPA ATUAL]:\n- HARNESS CORE: {self.origin_path}\n- WORKSPACE ATUAL: {self.workspace_path}\n"
         
-        log_dir = os.path.join(self.origin_path, "Tasks", "logs")
-        if os.path.exists(log_dir):
-            log_files = [f for f in os.listdir(log_dir) if f.startswith("session_") and f.endswith(".txt")]
-            if log_files:
-                context += f"- LOGS DE SESSÃO DISPONÍVEIS (Tasks/logs/): {', '.join(log_files)}\n"
+        if self.persona_description:
+            base_instructions += f"\n- DESCRIÇÃO DO SEU PERFIL: {self.persona_description}\n"
+
+        signature = self.kernel.get_workspace_signature()
+        base_instructions += f"\n- AMBIENTE DETECTADO: {signature}"
+        base_instructions += f"\n- WORKSPACE: {self.kernel.workspace_path}\n- CORE: {self.kernel.origin_path}\n"
         
-        return context
+        return base_instructions
 
-    def set_persona(self, system_prompt: str):
-        self.current_system_prompt = system_prompt + self._load_dynamic_context()
-        self.start_new_chat()
+    def update_system_prompt(self, persona_name=None, persona_description=None):
+        if persona_name:
+            self.persona_name = persona_name
+        if persona_description is not None:
+            self.persona_description = persona_description
 
-    def start_new_chat(self):
-        self.session.start_new_session()
-        self.memory = [{"role": "system", "content": self.current_system_prompt}]
+        self.system_prompt = self._build_system_prompt()
+        if not self.memory:
+            self.memory.append({"role": "system", "content": self.system_prompt})
+        else:
+            for msg in self.memory:
+                if msg["role"] == "system":
+                    msg["content"] = self.system_prompt
+                    break
+        self.tools = self.kernel.get_all_tools(persona_name=self.persona_name)
 
-    def _execute_tool(self, name: str, args: dict) -> str:
-        # Ferramentas de Sistema de Arquivos (operam no workspace atual)
-        if name in ["ler_arquivo", "listar_diretorio", "escrever_arquivo"]:
-            # Ajusta o caminho para ser relativo ao workspace
-            if "caminho" in args:
-                args["caminho"] = os.path.join(self.workspace_path, args["caminho"])
-            return executar_filesystem(name, args)
-        
-        if name in ["executar_comando"]: return executar_cmd(name, args)
-        if name in ["listar_scripts", "executar_script_habilidade"]: return executar_scripts(name, args, self.origin_path)
-        if name.startswith("professor_"): return executar_professor(name, args)
-        if name.startswith("path_"): return executar_path(name, args, self.origin_path)
-        if name.startswith("session_"): return executar_session_log(name, args)
-        if name.startswith("workspace_"): 
-            res = executar_workspace(name, args)
-            # Se o workspace for alterado, atualiza o agente e o diretório de trabalho
-            if name == "workspace_definir_diretorio" and "Sucesso" in res:
-                new_path = args["caminho"]
-                self.workspace_path = os.path.abspath(new_path)
-                os.chdir(self.workspace_path)
-                self.set_persona(self.current_system_prompt) # Recarrega o prompt com o novo workspace
-            return res
-        
-        # Rotas MCP
-        if name == "mcp_buscar_referencias": return json.dumps(self.research_expert.find_references(args.get("tema", "")), indent=2, ensure_ascii=False)
-        if name == "mcp_executar_teste": return self.tester_expert.run_test(args.get("comando", ""))
-        if name == "mcp_gemini_balancear": return self.gemini_balancer.process_multimodal(args.get("prompt", ""), args.get("tipo", "text"))
-        if name == "mcp_gerar_audio_mp3":
-            res = self.tts_expert.generate_audio(args.get("texto", ""), args.get("nome_arquivo", ""), args.get("idioma", "pt-br"))
-            return json.dumps(res, indent=2, ensure_ascii=False)
-            
-        return f"Ferramenta desconhecida: {name}"
+    def set_persona(self, persona_name: str = None, persona_description: str = None):
+        self.update_system_prompt(persona_name, persona_description)
 
-    def process_task(self, task_description: str, callback=None) -> str:
+    def process_task(self, user_input: str, selected_files: list = None, callback=None):
+        """Loop principal de processamento com suporte a múltiplas chamadas de ferramentas."""
         self.cancel_requested = False
-        if not self.memory or self.memory[-1].get("content") != task_description:
-            self.memory.append({"role": "user", "content": task_description})
         
-        current_tools = (
-            definir_ferramentas_filesystem() + 
-            definir_ferramentas_scripts() + 
-            definir_ferramentas_professor() +
-            definir_ferramentas_path() +
-            definir_ferramentas_session_logs() +
-            definir_ferramentas_workspace() # Adiciona a nova skill
-        )
-        # Add MCP Tools (Manualmente por enquanto)
-        current_tools.extend([
-            {"type": "function", "function": {"name": "mcp_buscar_referencias", "parameters": {"type": "object", "properties": {"tema": {"type": "string"}}}}},
-            {"type": "function", "function": {"name": "mcp_executar_teste", "parameters": {"type": "object", "properties": {"comando": {"type": "string"}}}}},
-            {"type": "function", "function": {"name": "mcp_gemini_balancear", "parameters": {"type": "object", "properties": {"prompt": {"type": "string"}, "tipo": {"type": "string"}}}}},
-            {
-                "type": "function", 
-                "function": {
-                    "name": "mcp_gerar_audio_mp3", 
-                    "description": "Converte um texto informado em um arquivo de áudio MP3.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "texto": {"type": "string", "description": "O conteúdo a ser falado"},
-                            "nome_arquivo": {"type": "string", "description": "Nome opcional do arquivo MP3"},
-                            "idioma": {"type": "string", "description": "Sigla do idioma, ex: pt-br, en-us"}
-                        },
-                        "required": ["texto"]
-                    }
-                }
-            }
-        ])
-
-        for _ in range(5):
-            if self.cancel_requested: return "Interrompido."
-            response = self.llm.generate_response(self.memory, tools=current_tools)
-            content, tool_calls = response.get("content"), response.get("tool_calls")
+        # Geração do Dataset de Estado (Ledger)
+        state_ledger = self.kernel.get_system_state_ledger(self.persona_name)
+        
+        # Injeção de contexto de arquivos selecionados
+        file_context = ""
+        if selected_files:
+            context_header = "### [CONTEXTO DE ARQUIVOS SELECIONADOS]\n"
+            file_contents = ""
+            for file_path in selected_files:
+                content = self.kernel.read_file_context(file_path)
+                if not content.startswith("["):
+                    file_contents += f"\n--- ARQUIVO: {os.path.basename(file_path)} ---\n{content}\n"
+                else:
+                    file_contents += f"\n{content} para {file_path}\n"
             
-            if content: self.memory.append({"role": "assistant", "content": content})
-            if tool_calls:
-                self.memory.append({"role": "assistant", "content": None, "tool_calls": tool_calls})
-                for tool in tool_calls:
-                    t_name, t_id = tool["function"]["name"], tool["id"]
-                    t_args = json.loads(tool["function"]["arguments"]) if isinstance(tool["function"]["arguments"], str) else tool["function"]["arguments"]
-                    result = self._execute_tool(t_name, t_args)
-                    self.memory.append({"role": "tool", "tool_call_id": t_id, "content": result})
-            else: return content or "Concluído."
-        return "Fim do loop."
+            if file_contents:
+                file_context = f"{context_header}{file_contents}\n"
+
+        # Consolidação do prompt único (Dataset)
+        final_prompt = f"{state_ledger}\n{file_context}\nUSUÁRIO: {user_input}"
+        self.memory.append({"role": "user", "content": final_prompt})
+        
+        max_iterations = 5
+        for _ in range(max_iterations):
+            if self.cancel_requested:
+                self.memory.append({"role": "assistant", "content": "Tarefa interrompida pelo usuário."})
+                break
+
+            response = self.llm_client.generate_response(self.memory, tools=self.tools)
+            
+            # Se a LLM respondeu com texto simples
+            if response.get("content"):
+                self.memory.append({"role": "assistant", "content": response["content"]})
+            
+            # Se a LLM solicitou uso de ferramentas
+            tool_calls = response.get("tool_calls")
+            if not tool_calls:
+                break
+                
+            # Adiciona a chamada à memória (necessário para o protocolo da API)
+            self.memory.append({
+                "role": "assistant",
+                "content": response.get("content") or "",
+                "tool_calls": tool_calls
+            })
+
+            for tool in tool_calls:
+                name = tool['function']['name']
+                args = json.loads(tool['function']['arguments'])
+                
+                print(f"🛠️ [SYSCALL]: {name}({args})")
+                result = self.kernel.syscall(name, args)
+                
+                # Adiciona o resultado da ferramenta à memória
+                self.memory.append({
+                    "role": "tool",
+                    "tool_call_id": tool['id'],
+                    "name": name,
+                    "content": str(result)
+                })
+            
+            # Após executar as ferramentas, o loop continua para a LLM analisar o resultado
+
+        # Persiste a conversa automaticamente em JSON e Markdown
+        self.kernel.session.save_memory(self.memory)
+        self.kernel.session.save_markdown(self.memory)
+
+        if callback:
+            callback()

@@ -11,9 +11,6 @@ from src.ui_nice.components.viewer import FileViewer
 from src.ui_nice.components.player import MediaPlayer
 from src.ui_nice.theme import Theme
 
-# Configura o idioma global
-app.native.window_args['lang'] = 'pt-BR'
-
 # Mapeamento de arquivos estáticos
 app.add_static_files('/local_files', os.getcwd()) 
 if os.path.exists("D:/Florestan/Apps/SysAva/data"):
@@ -112,9 +109,58 @@ class NiceGuiApp:
         else: self.selected_files_for_context.discard(path)
 
     def change_persona(self, e):
-        self.agent.set_persona(self.personas.get(e.value, ""))
+        self.agent.set_persona(persona_name=e.value, persona_description=self.personas.get(e.value, ""))
         self.redraw_memory()
         ui.notify(f"Perfil: {e.value}", type="positive")
+
+    async def delete_current_file(self):
+        """Exclui o arquivo atualmente visualizado via Kernel."""
+        if not self.selected_file_path:
+            ui.notify("Selecione um arquivo no Explorer primeiro", type='warning')
+            return
+        
+        with ui.dialog() as dialog, ui.card().classes('p-6'):
+            ui.label(f'Excluir permanentemente {os.path.basename(self.selected_file_path)}?').classes('text-lg')
+            with ui.row().classes('w-full justify-end mt-4'):
+                ui.button('Cancelar', on_click=dialog.close).props('flat')
+                async def confirm():
+                    res = self.agent.kernel.syscall("remover_arquivo", {"caminho": self.selected_file_path})
+                    ui.notify(res, type='positive' if 'Sucesso' in res else 'negative')
+                    self.selected_file_path = None
+                    self.refresh_explorer()
+                    dialog.close()
+                ui.button('Excluir', on_click=confirm).classes('bg-red-600 text-white')
+        dialog.open()
+
+    async def rename_current_file(self):
+        """Abre diálogo para renomear o arquivo atual."""
+        if not self.selected_file_path:
+            ui.notify("Selecione um arquivo no Explorer primeiro", type='warning')
+            return
+
+        with ui.dialog() as dialog, ui.card().classes('p-6 w-80'):
+            ui.label('Renomear Arquivo').classes('text-lg font-bold')
+            new_name = ui.input('Novo nome', value=os.path.basename(self.selected_file_path)).classes('w-full')
+            with ui.row().classes('w-full justify-end mt-4'):
+                ui.button('Cancelar', on_click=dialog.close).props('flat')
+                async def confirm():
+                    old_path = self.selected_file_path
+                    new_path = os.path.join(os.path.dirname(old_path), new_name.value)
+                    os.rename(old_path, new_path)
+                    ui.notify("Arquivo renomeado com sucesso")
+                    self.view_file(new_path)
+                    self.refresh_explorer()
+                    dialog.close()
+                ui.button('Salvar', on_click=confirm).classes('bg-primary text-white')
+        dialog.open()
+
+    def refresh_explorer(self):
+        """Reconstrói o explorer e sincroniza o estado do System Ledger no Kernel."""
+        self.explorer_container.clear()
+        self.explorer.build(self.explorer_container)
+        self.agent.update_system_prompt()
+        ui.notify("Explorer e System Ledger sincronizados", type='info', position='bottom-left')
+
 
     def open_config_dialog(self):
         # Lista de estilos de avatar mais modernos e variados
@@ -192,7 +238,10 @@ class NiceGuiApp:
 
         with ui.left_drawer(value=True, fixed=False).props('bordered width=300 breakpoint=500') as self.left_drawer:
             with ui.column().classes('w-full h-full no-wrap'):
-                ui.label('EXPLORER').classes('text-[10px] font-bold text-gray-500 mb-2 px-4 mt-4 tracking-widest')
+                with ui.row().classes('w-full items-center justify-between px-4 mt-4'):
+                    ui.label('EXPLORER').classes('text-[10px] font-bold text-gray-500 tracking-widest')
+                    ui.button(icon='refresh', on_click=self.refresh_explorer).props('flat dense size=sm').classes('text-gray-500')
+                
                 self.explorer_scroll = ui.scroll_area().classes('flex-grow w-full px-2')
                 with self.explorer_scroll:
                     self.explorer_container = ui.column().classes('w-full gap-1')
@@ -225,7 +274,12 @@ class NiceGuiApp:
         self.chat_area = ui.scroll_area().classes('w-full flex-grow p-4 bg-[#0b0e14] border rounded-lg shadow-inner')
         with self.chat_area: self.messages_container = ui.column().classes('w-full gap-4')
         with ui.row().classes('w-full items-center p-2 mt-2 bg-[#161b22] border rounded-xl flex-nowrap'):
-            self.msg_input = ui.textarea(placeholder='Mensagem...').classes('flex-grow px-2').props('borderless auto-grow dense')
+            # Placeholder dinâmico para orientar o usuário sobre o Workspace
+            ws_path = self.agent.kernel.workspace_path
+            is_default = ws_path == self.agent.kernel.origin_path
+            ph = 'Mensagem... (⚠️ Selecione o workspace no Explorer para usar contexto)' if is_default else f'Mensagem... (📁 Workspace: {os.path.basename(ws_path)})'
+            
+            self.msg_input = ui.textarea(placeholder=ph).classes('flex-grow px-2').props('borderless auto-grow dense')
             self.msg_input.on('keydown.enter.prevent', self.send_message)
             ui.button(icon='mic', on_click=self.start_mic).classes('rounded-full w-8 h-8').props('flat color=white')
             
@@ -236,7 +290,14 @@ class NiceGuiApp:
 
     def setup_view_ui(self):
         container = ui.column().classes('w-full h-full bg-[#161b22] p-4 border rounded-lg overflow-hidden')
-        self.viewer.build(container)
+        with container:
+            # Barra de Ferramentas do Arquivo
+            with ui.row().classes('w-full items-center justify-between mb-2 pb-2 border-b border-gray-700'):
+                ui.label('VISUALIZADOR').classes('text-[10px] font-bold text-gray-500 tracking-widest')
+                with ui.row().classes('gap-1'):
+                    ui.button(icon='edit', on_click=self.rename_current_file).props('flat dense size=sm').tooltip('Renomear')
+                    ui.button(icon='delete', on_click=self.delete_current_file).props('flat dense size=sm color=red').tooltip('Excluir')
+            self.viewer.build(ui.column().classes('w-full flex-grow'))
 
     async def send_message(self):
         text = self.msg_input.value
@@ -249,14 +310,21 @@ class NiceGuiApp:
         self.btn_send.classes(add='hidden')
         self.btn_stop.classes(remove='hidden')
 
+        selected_files = list(self.selected_files_for_context)
+
         try:
-            await asyncio.get_event_loop().run_in_executor(None, lambda: self.agent.process_task(text))
+            await asyncio.get_event_loop().run_in_executor(None, lambda: self.agent.process_task(text, selected_files=selected_files))
         finally:
-            # Garante que os botões voltem ao normal, mesmo se houver erro
-            spinner.delete()
-            self.btn_send.classes(remove='hidden')
-            self.btn_stop.classes(add='hidden')
-            self.redraw_memory()
+            try:
+                # Garante que o spinner seja removido e os botões restaurados.
+                # O bloco try/except protege contra falhas caso o cliente NiceGUI tenha desconectado.
+                spinner.delete()
+                self.btn_send.classes(remove='hidden')
+                self.btn_stop.classes(add='hidden')
+                self.redraw_memory()
+            except Exception:
+                # Silencia erros de UI se o cliente/página não estiver mais ativo
+                pass
 
     def add_message(self, name, text, is_spinner=False):
         with self.messages_container:
@@ -265,7 +333,13 @@ class NiceGuiApp:
             avatar = f'https://api.dicebear.com/7.x/{style}/svg?seed={name}'
             msg = ui.chat_message(sent=sent, avatar=avatar) 
             with msg:
-                ui.markdown(text).classes('text-sm')
+                with ui.row().classes('items-start no-wrap gap-2'):
+                    ui.markdown(text).classes('text-sm flex-grow')
+                    if not is_spinner:
+                        # Botão de cópia usando Javascript nativo do navegador
+                        ui.button(icon='content_copy', on_click=lambda: ui.run_javascript(f'navigator.clipboard.writeText({json.dumps(text)})')) \
+                            .props('flat dense size=sm color=white').classes('opacity-50 hover:opacity-100')
+                
                 # Cor do spinner ajustada para a cor do texto do tema atual
                 spinner_color = self.theme.themes[self.theme.current_theme]['text']
                 if is_spinner: ui.spinner('dots', size='sm', color=spinner_color)
@@ -276,7 +350,12 @@ class NiceGuiApp:
         self.messages_container.clear()
         for msg in self.agent.memory:
             role, content = msg.get("role"), msg.get("content")
-            if role == "user": self.add_message("Você", content or "")
+            if role == "user":
+                display_text = content or ""
+                # Limpa o relatório técnico e o contexto de arquivos da visão do usuário
+                if "USUÁRIO: " in display_text:
+                    display_text = display_text.split("USUÁRIO: ")[-1]
+                self.add_message("Você", display_text)
             elif role == "assistant": self.add_message("Agente", content or "...")
             elif role == "tool" and content: self.add_message("Sistema", f"> **Tool Done**\n{content[:100]}...")
 
@@ -290,9 +369,21 @@ def run_ui():
     cert, key = 'certs/cert.pem', 'certs/key.pem'
     logging.getLogger('uvicorn.error').setLevel(logging.WARNING)
     logging.getLogger('uvicorn.access').setLevel(logging.WARNING)
+    
+    # Configurações para janela nativa (limpa e com menos consumo de RAM)
+    native_args = {
+        'title': 'Harness AI',
+        'dark': True,
+        'port': 8080,
+        'show': True,      # Abre a janela automaticamente
+        'reload': False,   # Desativa reload para maior estabilidade no modo nativo
+        'native': True,    # ATIVA O MODO NATIVO (utiliza EdgeWebView2/WebKit)
+        'window_size': (1280, 800)
+    }
+
     if os.path.exists(cert) and os.path.exists(key):
-        ui.run(title='Harness AI', dark=True, port=8080, show=False, reload=False, ssl_certfile=cert, ssl_keyfile=key)
+        ui.run(**native_args, ssl_certfile=cert, ssl_keyfile=key)
     else:
-        ui.run(title='Harness AI', dark=True, port=8080, show=False, reload=False)
+        ui.run(**native_args)
 
 if __name__ in {"__main__", "__mp_main__"}: run_ui()
